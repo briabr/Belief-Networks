@@ -1,18 +1,10 @@
 # %%
 import numpy as np
 import pandas as pd
-from itertools import combinations
 import matplotlib.pyplot as plt
 import seaborn as sns
-import matplotlib as mpl
-import matplotlib.patches as mpatches
 import os
-import warnings
-from statsmodels.tools.sm_exceptions import PerfectSeparationWarning
-warnings.filterwarnings("ignore", category=PerfectSeparationWarning)
 from sklearn.preprocessing import StandardScaler
-import statsmodels.api as sm
-from statsmodels.tools.sm_exceptions import PerfectSeparationError
 
 bigfs = 9
 smallfs = 7
@@ -22,8 +14,6 @@ plt.rcParams.update({"axes.labelsize": bigfs})
 plt.rcParams.update({"legend.fontsize": smallfs})
 plt.rcParams.update({"xtick.labelsize": smallfs})
 plt.rcParams.update({"ytick.labelsize": smallfs})
-
-
 
 metric2title = dict(
     x_focal=r"$x_{foc}$",
@@ -41,12 +31,6 @@ metric2titleVerb = dict(
     expI=r"expected influence on focal belief",
 )
 
-
-
-# belief_dimensions = [int(a) for a in range(10)]
-# belief_columns = [str(int(a)) for a in belief_dimensions]
-# edgelist = list(combinations(belief_dimensions, 2))
-# edges_columns = [f"w{a}{b}" for a, b in edgelist]
 metric_cols = [
     "absOm_tot",
     "absOm_foc",
@@ -55,12 +39,10 @@ metric_cols = [
     "extr_nonfoc",
 ]
 
-
 meta_cols = ["t", "id"]
 names = {
     (0.2, 0.0, False): r"static ($\omega_0=0.2$)",
     (0.2, 1.0, False): r"adaptive ($\Omega_0=0.2$)",
-
 }
 
 # %%
@@ -82,18 +64,14 @@ for eps in eps_values:
             f"sim_init_w0.20_beta3.00_eps{eps:.2f}"
             f"_seed{seed}.csv"
         )
-            print("\nCSV COLUMN NAMES:")
-            print(df.columns.tolist())
-
-            print("\nFIRST FIVE ROWS:")
-            print(df.head())
             vals = df.loc[
             df.t == 95.5,
             meta_cols + metric_cols
             ].reset_index(drop=True)
 
-            for x in ["init_w", "eps", "seed"]:
-                vals[x] = eval(x)
+            vals["init_w"] = init_w
+            vals["eps"] = eps
+            vals["seed"] = seed
 
             res = pd.concat([res, vals], ignore_index=True)
 
