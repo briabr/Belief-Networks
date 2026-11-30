@@ -4,7 +4,6 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 import os
-from sklearn.preprocessing import StandardScaler
 
 bigfs = 9
 smallfs = 7
@@ -40,10 +39,6 @@ metric_cols = [
 ]
 
 meta_cols = ["t", "id"]
-names = {
-    (0.2, 0.0, False): r"static ($\omega_0=0.2$)",
-    (0.2, 1.0, False): r"adaptive ($\Omega_0=0.2$)",
-}
 
 # %%
 
@@ -53,27 +48,27 @@ names = {
 # mean_absedges = []
 init_w = 0.2
 eps_values = [0.0, 1.0]
-fixedBNat100 = False
 
 res = pd.DataFrame()
 seeds = range(0, 50)
 for eps in eps_values:
-        for seed in seeds:
-            df = pd.read_csv(
+    for seed in seeds:
+        df = pd.read_csv(
             f"simOut_n1_nopressure/"
             f"sim_init_w0.20_beta3.00_eps{eps:.2f}"
             f"_seed{seed}.csv"
         )
-            vals = df.loc[
+
+        vals = df.loc[
             df.t == 95.5,
             meta_cols + metric_cols
-            ].reset_index(drop=True)
+        ].reset_index(drop=True)
 
-            vals["init_w"] = init_w
-            vals["eps"] = eps
-            vals["seed"] = seed
+        vals["init_w"] = init_w
+        vals["eps"] = eps
+        vals["seed"] = seed
 
-            res = pd.concat([res, vals], ignore_index=True)
+        res = pd.concat([res, vals], ignore_index=True)
 
 # ----------------------------------------------
 # -------    DIAGNOSTICS
