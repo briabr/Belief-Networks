@@ -40,15 +40,7 @@ metric2titleVerb = dict(
     absOm_foc=r"connectedness focal BN",
     expI=r"expected influence on focal belief",
 )
-response_cols = [
-    "persistPos",
-    "nonpersistPos",
-    "compliant",
-    "resilient",
-    "resistant",
-    "latecompliant",
-]
-negcols = ["compliant", "resilient", "resistant"]
+
 
 
 # belief_dimensions = [int(a) for a in range(10)]
@@ -128,67 +120,20 @@ print(
 # ---------------------------------------------
 # -------    PRINT TABLE
 # ----------------------------------------------
-metrics_table = [
-    "x_focal",
-    "extr_nonfoc",
-    "absOm_tot",
-    "absOm_foc",
-    "expI",
-]
-
 for eps in eps_values:
-    print(
-        "".join(["#"] * 50)
-        + "\n time = 91-100\n"
-        + "".join(["#"] * 50)
-        + f"\n eps = {eps}\n"
-        + "".join(["#"] * 50)
+    print(f"\nEpsilon = {eps}")
+
+    summary = (
+        res.loc[res.eps == eps, metric_cols]
+        .agg(["mean", "std"])
+        .T
     )
 
-    print(" & " + " & ".join([""] + negcols) + " & \\\\\\ \\hline")
+    summary["metric"] = summary.index.map(metric2titleVerb)
 
-    for metric in metrics_table:
-        print(
-            f"{metric2titleVerb[metric]} &  "
-            + f"{metric2title[metric]} &  ",
-            end="",
-        )
-
-        for r in negcols:
-            a = res.loc[
-                 (res.eps == eps),
-                metric
-            ]
-
-            if len(a) > 0:
-                print(f"${a.mean():.2f} \\pm {a.std():.2f}$", end=" & ")
-            else:
-                print(" ", end=" & ")
-
-        print("\\\\")
-
-        if metric == metrics_table[-1]:
-            print("proportion &  & ", end="")
-
-            props = (
-                res.loc[res.eps == eps]
-                .value_counts()
-                .reindex(negcols, fill_value=0)
-            )
-
-            summeNeg = props[negcols].sum()
-
-            if summeNeg > 0:
-                for r in negcols:
-                    print(
-                        f"${100 * props[r] / summeNeg:.1f}\\,\\%$",
-                        end=" & ",
-                    )
-            else:
-                for r in negcols:
-                    print(" ", end=" & ")
-
-            print("\\\\")
+    print(
+        summary[["metric", "mean", "std"]].to_string()
+    )
 # %%
 
 # ----------------------------------------------
