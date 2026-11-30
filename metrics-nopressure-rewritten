@@ -243,66 +243,7 @@ cohensd_df = pd.DataFrame(
 
 print("\nCohen's d results:")
 print(cohensd_df.to_string(index=False))
-# ----------------------------------------------
-# -------    REGRESSION
-# ----------------------------------------------
-predictor_vars = [
-    "absOm_foc",
-    "x_focal",
-]
-# Binary dependent variable
-y = res["eps"]
 
-# Independent variables
-X = res[predictor_vars].copy()
-
-# Check predictor variation
-print("\nPredictor variation:")
-print(X.std())
-
-print("\nNumber of unique values:")
-print(X.nunique())
-
-# Standardize predictors
-scaler = StandardScaler()
-
-X_scaled_df = pd.DataFrame(
-    scaler.fit_transform(X),
-    columns=X.columns,
-    index=X.index
-)
-
-# Add intercept
-X_scaled = sm.add_constant(X_scaled_df)
-
-# Estimate logistic regression
-model = sm.Logit(y, X_scaled).fit(
-    disp=False,
-    maxiter=100
-)
-
-print("\nLOGISTIC REGRESSION RESULTS")
-print(model.summary())
-summary = (
-    res.groupby("eps")[metric_cols]
-    .agg(["mean", "std"])
-)
-
-print(summary.T)
-print("\nEXPECTED INFLUENCE DISTRIBUTION")
-
-print(
-    res.groupby("eps")["expI"]
-    .agg(["mean", "std", "min", "median", "max"])
-)
-for eps in eps_values:
-    print(f"\nExpected influence, eps={eps}")
-
-    print(
-        res.loc[res["eps"] == eps, "expI"]
-        .sort_values()
-        .to_list()
-    )
 # ----------------------------------------------
 # -------    PLOTTING
 # ----------------------------------------------
