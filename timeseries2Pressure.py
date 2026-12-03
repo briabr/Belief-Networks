@@ -6,12 +6,8 @@ from itertools import combinations
 import string
 import networkx as nx
 import matplotlib.pyplot as plt
-import pandas as pd
-import numpy as np
 import seaborn as sns
 from matplotlib import patches
-from scipy.spatial.distance import pdist, squareform
-import xarray as xr
 import string
 import os
 
@@ -39,20 +35,6 @@ normE = plt.Normalize(vmin=-1, vmax=1)
 cmap = plt.get_cmap("coolwarm")
 norm = plt.Normalize(vmin=-1, vmax=1)
 
-names = {
-    (0.2, 0.0, 0.0, False): r"staticlow",
-    (0.8, 0.0, 0.0, False): r"statichigh",
-    (0.2, 1.0, 0.0, False): r"adaptive",
-    (0.2, 1.0, 0.0, True): r"adaptive2static",
-}
-namesTex = {
-    (0.2, 0.0, 0.0, False): r"static ($\omega_0=0.2$)",
-    (0.8, 0.0, 0.0, False): r"static ($\omega_0=0.8$)",
-    (0.2, 1.0, 0.0, False): r"adaptive",
-    (0.2, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
-}
-
-
 # %%
 init_w = 0.2
 fixedBNat100 = False
@@ -68,7 +50,10 @@ for eps in eps_values:
     dfs[eps] = pd.read_csv(
         f"simOut/detailed/sim_init_w{init_w:.2f}_beta3.00_eps{eps:.2f}_ext_strength{s}_seed{seed}_detailed.csv"
     )
+    
 df = dfs[0.0]
+print(df.columns.tolist())
+
 print("epsilon 0:", dfs[0.0].shape)
 print("epsilon 1:", dfs[1.0].shape)
 # %%
@@ -85,16 +70,16 @@ beliefs_eps1 = dfs[1.0][["id", "t"] + ["0"]].pivot_table(
 edges = df.loc[df.t == 100, ["id"] + edges_columns].set_index("id")
 
 
-beliefs.plot(color="grey", legend=False, lw=0.2)
+# beliefs.plot(color="grey", legend=False, lw=0.2)
 
-for i in [9, 98]:
-    beliefs[i].plot(legend=False, lw=1)
-    ag_b = df.query(f"id=={i} & t==100.")[belief_columns]
-    ag_e = edges.loc[i]
-    G = nx.complete_graph(10)
-    G.nodes()
-    nx.set_node_attributes(G, ag_b, name="value")
-    nx.set_edge_attributes(G, dict(zip(edgelist, ag_e.values)), name="weight")
+# for i in [9, 98]:
+#     beliefs[i].plot(legend=False, lw=1)
+#     ag_b = df.query(f"id=={i} & t==100.")[belief_columns]
+#     ag_e = edges.loc[i]
+#     G = nx.complete_graph(10)
+#     G.nodes()
+#     nx.set_node_attributes(G, ag_b, name="value")
+#     nx.set_edge_attributes(G, dict(zip(edgelist, ag_e.values)), name="weight")
 
 
 # %%
@@ -388,8 +373,8 @@ for adaptive, w0 in zip([True], [0.2]):
             transform=ax.transAxes,
         )
     axs["t"].set_xlabel("time $t$")
-    print(ags, df.loc[df.t == 100].set_index("id").tb_tot[ags])
-    print(ags, df.loc[df.t == 100].set_index("id").tb_foc[ags])
+    # print(ags, df.loc[df.t == 100].set_index("id").tb_tot[ags])
+    # print(ags, df.loc[df.t == 100].set_index("id").tb_foc[ags])
     for nn, n in enumerate([-1, 1]):
         axs["b0"].text(
             -0.2,
@@ -423,8 +408,11 @@ plt.savefig(fname + ".png", dpi=600)
 print(
     f"t={T}", np.sign(final_focal_values["belief_smooth"]).value_counts().sort_index()
 )
-print(f"t={95.5}", np.sign(final_focal_values).value_counts().sort_index())
-print("t=100: Hpers", df.loc[df.t == 100].set_index("id").loc[ags]["Hpers"])
+values_95 = dff.loc[dff.t == 95, "belief_smooth"]
+print(sorted(dff["t"].unique()))
+print("t=95.5:", np.sign(values_95).value_counts().sort_index())
+# print(f"t={95.5}", np.sign(final_focal_values).value_counts().sort_index())
+# print("t=100: Hpers", df.loc[df.t == 100].set_index("id").loc[ags]["Hpers"])
 
 # %%
 
