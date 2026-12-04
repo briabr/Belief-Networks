@@ -6,12 +6,8 @@ from itertools import combinations
 import string
 import networkx as nx
 import matplotlib.pyplot as plt
-import pandas as pd
-import numpy as np
 import seaborn as sns
 from matplotlib import patches
-from scipy.spatial.distance import pdist, squareform
-import xarray as xr
 import string
 import os
 
@@ -39,25 +35,10 @@ normE = plt.Normalize(vmin=-1, vmax=1)
 cmap = plt.get_cmap("coolwarm")
 norm = plt.Normalize(vmin=-1, vmax=1)
 
-names = {
-    (0.2, 0.0, 0.0, False): r"staticlow",
-    (0.8, 0.0, 0.0, False): r"statichigh",
-    (0.2, 1.0, 0.0, False): r"adaptive",
-    (0.2, 1.0, 0.0, True): r"adaptive2static",
-}
-namesTex = {
-    (0.2, 0.0, 0.0, False): r"static ($\omega_0=0.2$)",
-    (0.8, 0.0, 0.0, False): r"static ($\omega_0=0.8$)",
-    (0.2, 1.0, 0.0, False): r"adaptive",
-    (0.2, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
-}
-
-
 # %%
 init_w = 0.2
 fixedBNat100 = False
 seed = 2
-s = 0
 
 eps_values = [0.0, 1.0]
 
@@ -66,9 +47,12 @@ dfs = {}
 for eps in eps_values:
 
     dfs[eps] = pd.read_csv(
-        f"simOut/detailed/sim_init_w{init_w:.2f}_beta3.00_eps{eps:.2f}_ext_strength{s}_seed{seed}_detailed.csv"
+        f"simOut/detailed/sim_init_w{init_w:.2f}_beta3.00_eps{eps:.2f}_seed{seed}_detailed.csv"
     )
+    
 df = dfs[0.0]
+print(df.columns.tolist())
+
 print("epsilon 0:", dfs[0.0].shape)
 print("epsilon 1:", dfs[1.0].shape)
 # %%
@@ -84,26 +68,11 @@ beliefs_eps1 = dfs[1.0][["id", "t"] + ["0"]].pivot_table(
 )
 edges = df.loc[df.t == 100, ["id"] + edges_columns].set_index("id")
 
-
-beliefs.plot(color="grey", legend=False, lw=0.2)
-
-for i in [9, 98]:
-    beliefs[i].plot(legend=False, lw=1)
-    ag_b = df.query(f"id=={i} & t==100.")[belief_columns]
-    ag_e = edges.loc[i]
-    G = nx.complete_graph(10)
-    G.nodes()
-    nx.set_node_attributes(G, ag_b, name="value")
-    nx.set_edge_attributes(G, dict(zip(edgelist, ag_e.values)), name="weight")
-
-
 # %%
 def plot_BN_ax(
     ag_b,
     ag_e,
     ax,
-    intStart=100,
-    intEnd=150,
     scaleE=1,
     scaleN=100,
     highlightfocal=True,
@@ -174,17 +143,7 @@ def plot_BN_ax(
             markeredgewidth=4,
             zorder=-1,
         )
-    if intStart is not None:
-        if t > intStart and t <= intEnd:
-            ax.text(
-                0.5,
-                1,
-                f"pressure",
-                va="top",
-                ha="center",
-                transform=ax.transAxes,
-                color="orange",
-            )
+    
     ax.axis(False)
     ax.set_facecolor((0, 0, 0, 0))
     y0, yh = ax.get_ylim()
@@ -197,7 +156,7 @@ def plot_BN_ax(
 # %%
 beliefs = df[["id", "t"] + ["0"]].pivot_table(index="t", columns="id", values="0")
 T0 = 0
-T = 100
+T = 200
 window = 0
 for adaptive, w0 in zip([True], [0.2]):
     fig, axs = plt.subplot_mosaic(
@@ -317,8 +276,6 @@ for adaptive, w0 in zip([True], [0.2]):
                 ag_b_t,
                 ag_e_t,
                 ax_net,
-                intStart=100,
-                intEnd=150,
                 scaleN=80,
                 scaleE=1.4,
                 highlightfocal=True,
@@ -388,8 +345,8 @@ for adaptive, w0 in zip([True], [0.2]):
             transform=ax.transAxes,
         )
     axs["t"].set_xlabel("time $t$")
-    print(ags, df.loc[df.t == 100].set_index("id").tb_tot[ags])
-    print(ags, df.loc[df.t == 100].set_index("id").tb_foc[ags])
+    # print(ags, df.loc[df.t == 100].set_index("id").tb_tot[ags])
+    # print(ags, df.loc[df.t == 100].set_index("id").tb_foc[ags])
     for nn, n in enumerate([-1, 1]):
         axs["b0"].text(
             -0.2,
@@ -423,7 +380,11 @@ plt.savefig(fname + ".png", dpi=600)
 print(
     f"t={T}", np.sign(final_focal_values["belief_smooth"]).value_counts().sort_index()
 )
-print(f"t={95.5}", np.sign(final_focal_values).value_counts().sort_index())
-print("t=100: Hpers", df.loc[df.t == 100].set_index("id").loc[ags]["Hpers"])
+values_95 = dff.loc[dff.t == 95, "belief_smooth"]
+print(sorted(dff["t"].unique()))
+print("t=95.5:", np.sign(values_95).value_counts().sort_index())
+# print(f"t={95.5}", np.sign(final_focal_values).value_counts().sort_index())
+# print("t=100: Hpers", df.loc[df.t == 100].set_index("id").loc[ags]["Hpers"])
 
 # %%
+

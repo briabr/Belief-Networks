@@ -63,12 +63,24 @@ edgelist = list(combinations(belief_dimensions, 2))
 edges_columns = [f"w{a}{b}" for a, b in edgelist]
 focal = 0
 
-beliefs = df[["id", "t"] + ["0"]].pivot_table(index="t", columns="id", values="0")
-beliefs_eps1 = dfs[1.0][["id", "t"] + ["0"]].pivot_table(
-    index="t", columns="id", values="0"
-)
-edges = df.loc[df.t == 100, ["id"] + edges_columns].set_index("id")
+beliefs_by_eps = {
+    eps: dfs[eps][["id", "t", "0"]].pivot_table(
+        index="t",
+        columns="id",
+        values="0"
+    )
+    for eps in eps_values
+}
+beliefs = beliefs_by_eps[0.0]
+beliefs_eps1 = beliefs_by_eps[1.0]
 
+edges_by_eps = {
+    eps: dfs[eps].loc[
+        dfs[eps].t == 100,
+        ["id"] + edges_columns
+    ].set_index("id")
+    for eps in eps_values
+}
 
 # beliefs.plot(color="grey", legend=False, lw=0.2)
 
@@ -87,6 +99,7 @@ def plot_BN_ax(
     ag_b,
     ag_e,
     ax,
+    t,
     intStart=100,
     intEnd=150,
     scaleE=1,
@@ -98,8 +111,9 @@ def plot_BN_ax(
     G = nx.complete_graph(10)
     nx.set_node_attributes(G, ag_b, name="value")
     nx.set_edge_attributes(G, dict(zip(edgelist, ag_e.values)), name="weight")
-
-    widths = [scaleE * G.edges[e]["weight"] for e in edgelist]
+    widths = [
+    scaleE * abs(G.edges[e]["weight"])
+    for e in edgelist]
     edge_colors = [cmapE(normE(G.edges[e]["weight"])) for e in edgelist]
     amin, amax = (0.5, 0.95)
     alphas = [
@@ -186,22 +200,13 @@ T = 200
 window = 0
 for adaptive, w0 in zip([True], [0.2]):
     fig, axs = plt.subplot_mosaic(
-        [
-            [
-                "t",
-                "hist",
-                ".",
-                f"a{T0}",
-                ".",
-                f"a{T}",
-            ],
-            ["t", "hist", ".", f"b{T0}", ".", f"b{T}"],
-            [".", ".", ".", f"b{T0}", ".", f"b{T}"],
-        ],
-        width_ratios=[0.45, 0.1, 0.04, 0.2, 0.06, 0.2],
-        height_ratios=[1, 0.7, 0.3],
-        figsize=(16 / 2.54, 7 / 2.54),
-    )
+    [
+        ["t", "hist", ".", "a0_eps0", "a0_eps1", ".", "a200_eps0", "a200_eps1"],
+        ["t", "hist", ".", "b0_eps0", "b0_eps1", ".", "b200_eps0", "b200_eps1"],
+    ],
+    width_ratios=[0.45, 0.1, 0.04, 0.2, 0.2, 0.06, 0.2, 0.2],
+    figsize=(22 / 2.54, 9 / 2.54),
+)
 
     dim = 0
     final_values = df.loc[df.t == T, ["id"] + belief_columns]
@@ -217,131 +222,118 @@ for adaptive, w0 in zip([True], [0.2]):
     df_pivot = dff.pivot(index="t", columns="id", values="belief_smooth")
 
     colors = ["#27ae60", "#9b59b6"]  # plt.get_cmap("Dark2")
+    final_focal_values_by_eps = {}
 
-    final_focal_values = dff.loc[dff.t == T, ["id", "belief_smooth"]]
-    tb = (
-        df.loc[df.t == 100]
-        .set_index("id")
-        .absOm_tot[final_focal_values.loc[final_focal_values.belief_smooth < 0, "id"]]
-    )
-    ags = [
-        61,
-        79,
-    ]
+    for eps in eps_values:
+        beliefs = beliefs_by_eps[eps]
+
+        dff_eps = beliefs.reset_index().melt(
+            id_vars=["t"],
+        )
+
+        if window > 0:
+            dff_eps["belief_smooth"] = dff_eps.groupby("id")["value"].transform(
+                lambda x: x.rolling(window, min_periods=1).mean()
+            )
+        else:
+            dff_eps["belief_smooth"] = dff_eps["value"]
+
+        final_focal_values_by_eps[eps] = dff_eps.loc[
+            dff_eps.t == T, ["id", "belief_smooth"]
+        ]
+
+    # tb = (
+    #     df.loc[df.t == 100]
+    #     .set_index("id")
+    #     .absOm_tot[final_focal_values.loc[final_focal_values.belief_smooth < 0, "id"]]
+    # )
+    # ags = [
+    #     61,
+    #     79,
+    # ]
+    ags = [61, 79]
     for n, ag_i in enumerate(ags):
-        df_pivot = df_pivot.loc[df_pivot.index <= T]
-        if n == 0:
-            for aaa in df_pivot.columns:
-                df_pivot[aaa].plot(
-                    ax=axs["t"],
-                    lw=0.4,
-                    alpha=0.2,
-                    legend=False,
-                    color=(
-                        0.8 - 0.5 * aaa / 100,
-                        0.8 - 0.5 * aaa / 100,
-                        0.8 - 0.5 * aaa / 100
-                        ,
-                        1,
-                    ),
-                )
-            axs["t"].set_xlabel("time")
-            axs["t"].set_ylabel("focal belief $x_\mathrm{foc}$", va="center")
-            axs["t"].set_clip_on(False)
-            axs["t"].set_xlim(0, T)
-            axs["t"].set_ylim(-1.0, 1.0)
-            axs["t"].set_yticks([-1, 0, 1])
-            ax_hist = axs["hist"]
-            ax_hist.sharey(axs["t"])
-            y0, y1 = axs["t"].get_ylim()
-            bins = np.linspace(-1.001, 1.001, 21)
-            sns.histplot(
-                final_focal_values,
-                y="belief_smooth",
-                bins=bins,
-                orientation="horizontal",
-                color="grey",
-                edgecolor="black",
-                ax=ax_hist,
-            )
-            cmap = mpl.cm.coolwarm
-            norm = mpl.colors.Normalize(vmin=y0, vmax=y1)
-            for patch in ax_hist.patches:
-                y = patch.get_y() + patch.get_height() / 2
-                patch.set_facecolor(cmap(norm(y)))
-            ax_hist.set_ylabel("")
-            ax_hist.grid(False)
-            ax_hist.set_clip_on(False)
-            ax_hist.axis("off")
-            
-        df_pivot.T.loc[ag_i].plot(
-            ax=axs["t"],
-            lw=3,
-            ls="-",
-            color=colors[n],
-            alpha=1,
-            legend=False,
-            clip_on=False,
-        )
 
-        beliefs_eps1.T.loc[ag_i].plot(
-            ax=axs["t"],
-            lw=2.5,
-            ls="--",
-            color=colors[n],
-            alpha=1,
-            legend=False,
-            clip_on=False,
-        )
-        for t in [T0, T]:
-            ag_b_t = df.query(f"id=={ag_i} & t=={t}")[belief_columns]
-            edges = df.loc[df.t == t, ["id"] + edges_columns].set_index("id")
-            ag_e_t = edges.loc[ag_i]
-            ax_net = axs[f"{string.ascii_lowercase[n]}{t}"]
-            plot_BN_ax(
-                ag_b_t,
-                ag_e_t,
-                ax_net,
-                intStart=100,
-                intEnd=150,
-                scaleN=80,
-                scaleE=1.4,
-                highlightfocal=True,
-                layout="spring" if int(adaptive) and t > 0 else "circle",
-                seed=1 + 3 * 32 if ag_i == 61 else 2 + 3 * 32,
+        for eps in eps_values:
+            beliefs_by_eps[eps].loc[:, ag_i].plot(
+                ax=axs["t"],
+                lw=2.5,
+                ls="-" if eps == 0.0 else "--",
+                color=colors[n],
+                alpha=1,
+                legend=False,
+                clip_on=False,
             )
+
+        for t in [T0, T]:
+            for eps in eps_values:
+
+                df_eps = dfs[eps]
+
+                ag_b_t = df_eps.query(
+                    f"id=={ag_i} & t=={t}"
+                )[belief_columns]
+
+                edges = df_eps.loc[
+                    df_eps.t == t,
+                    ["id"] + edges_columns
+                ].set_index("id")
+
+                ag_e_t = edges.loc[ag_i]
+
+                ax_net = axs[f"{string.ascii_lowercase[n]}{t}_eps{int(eps)}"]
+
+                plot_BN_ax(
+                    ag_b_t,
+                    ag_e_t,
+                    ax_net,
+                    intStart=100,
+                    intEnd=150,
+                    scaleN=80,
+                    scaleE=1.4,
+                    t=t,
+                    highlightfocal=True,
+                    layout="spring" if int(adaptive) and t > 0 else "circle",
+                    seed=1 + 3 * 32 if ag_i == 61 else 2 + 3 * 32
+    )
     for l in ["a", "b"]:
-        arrow = patches.ConnectionPatch(
-            (1.1, 0.5),
-            (0, 0.5),
-            coordsA=axs[l + f"{T0}"].transAxes,
-            coordsB=axs[l + f"{T}"].transAxes,
-            color="black",
-            arrowstyle="-|>",
-            mutation_scale=10,
-            linewidth=1,
-        )
-        axs[l + f"{T0}"].text(
-            1.07,
-            0.02,
-            rf"$t={T0}$",
-            ha="right",
-            va="bottom",
-            transform=axs[l + f"{T0}"].transAxes,
-            fontsize=smallfs,
-            rotation=40,
-        )
-        axs[l + f"{T}"].text(
-            1.07,
-            0.02,
-            rf"$t={T}$",
-            ha="right",
-            va="bottom",
-            transform=axs[l + f"{T}"].transAxes,
-            fontsize=smallfs,
-            rotation=40,
-        )
-        fig.patches.append(arrow)
+        for eps in eps_values:
+            eps_label = int(eps)
+
+            arrow = patches.ConnectionPatch(
+                (1.1, 0.5),
+                (0, 0.5),
+                coordsA=axs[f"{l}{T0}_eps{eps_label}"].transAxes,
+                coordsB=axs[f"{l}{T}_eps{eps_label}"].transAxes,
+                color="black",
+                arrowstyle="-|>",
+                mutation_scale=10,
+                linewidth=1,
+            )
+
+            axs[f"{l}{T0}_eps{eps_label}"].text(
+                1.07,
+                0.02,
+                rf"$t={T0}$",
+                ha="right",
+                va="bottom",
+                transform=axs[f"{l}{T0}_eps{eps_label}"].transAxes,
+                fontsize=smallfs,
+                rotation=40,
+            )
+
+            axs[f"{l}{T}_eps{eps_label}"].text(
+                1.07,
+                0.02,
+                rf"$t={T}$",
+                ha="right",
+                va="bottom",
+                transform=axs[f"{l}{T}_eps{eps_label}"].transAxes,
+                fontsize=smallfs,
+                rotation=40,
+            )
+
+            fig.patches.append(arrow)
 
     fig.subplots_adjust(
         wspace=0.05, hspace=0.05, top=0.91, bottom=0.02, left=0.07, right=0.99
@@ -361,7 +353,11 @@ for adaptive, w0 in zip([True], [0.2]):
             fontdict={"fontsize": smallfs, "bbox": bboxprops, "color": "white"},
         )
     # fig.set_facecolor("pink")
-    for n, ax in enumerate([axs["t"], axs[f"a{T0}"], axs[f"b{T0}"]]):
+    for n, ax in enumerate([
+    axs["t"],
+    axs[f"a{T0}_eps0"],
+    axs[f"b{T0}_eps0"],
+    ]):
         ax.text(
             -0.12 if n == 0 else 0,
             0.975,
@@ -376,7 +372,7 @@ for adaptive, w0 in zip([True], [0.2]):
     # print(ags, df.loc[df.t == 100].set_index("id").tb_tot[ags])
     # print(ags, df.loc[df.t == 100].set_index("id").tb_foc[ags])
     for nn, n in enumerate([-1, 1]):
-        axs["b0"].text(
+        axs["b0_eps0"].text(
             -0.2,
             0.0 + 0.11 * nn,
             r"$\omega_{ij}>0$" if n == 1 else r"$\omega_{ij}<0$",
@@ -384,30 +380,34 @@ for adaptive, w0 in zip([True], [0.2]):
             va="bottom",
             rotation=0,
             fontsize=smallfs,
-            transform=axs["b0"].transAxes,
+            transform=axs["b0_eps0"].transAxes,
             color=cmapE(normE(n)),
         )
-    ax_hist.text(
+    axs["hist"].text(
         0.5,
         0.5,
-        "focal belief distribution\n" + rf"at $t={t}$",
+        "focal belief distribution\n" + rf"at $t={T}$",
         ha="center",
         va="center",
         rotation=270,
         fontsize=smallfs,
-        transform=ax_hist.transAxes,
-    )
-    axs["t"].set_title(
-f"example simulation with static belief networks",        fontsize=smallfs,
-    )
-fname = f"2026-04_figs/fig2_static"
+        transform=axs["hist"].transAxes,        )
+axs["t"].set_title(
+"Example simulation: belief dynamics for two epsilon values",
+fontsize=smallfs,
+)
+fname = "2026-04_figs/fig2_epsilon_comparison"
 if not os.path.isdir(fname.split("/")[0]):
     os.mkdir(fname.split("/")[0])
 plt.savefig(fname + ".png", dpi=600)
 
-print(
-    f"t={T}", np.sign(final_focal_values["belief_smooth"]).value_counts().sort_index()
-)
+for eps in eps_values:
+    print(
+        f"epsilon={eps}, t={T}:",
+        np.sign(
+            final_focal_values_by_eps[eps]["belief_smooth"]
+        ).value_counts().sort_index()
+    )
 values_95 = dff.loc[dff.t == 95, "belief_smooth"]
 print(sorted(dff["t"].unique()))
 print("t=95.5:", np.sign(values_95).value_counts().sort_index())
