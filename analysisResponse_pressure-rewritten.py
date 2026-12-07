@@ -29,7 +29,7 @@ namesTex = {
 }
 # %%
 s_exts = [0, 1, 2, 4, 8, 16]
-seeds = [0, 1, 2, 3, 4,]
+seeds = range(50)
 res = []
 beta = 3.00
 mean_absedges = []

@@ -194,17 +194,49 @@ def plot_BN_ax(
 
 
 # %%
-beliefs = df[["id", "t"] + ["0"]].pivot_table(index="t", columns="id", values="0")
+beliefs_by_eps = {
+    eps: dfs[eps][["id", "t", "0"]].pivot_table(
+        index="t",
+        columns="id",
+        values="0"
+    )
+    for eps in eps_values
+}
+
 T0 = 0
 T = 200
 window = 0
+
+dff_by_eps = {}
+df_pivot_by_eps = {}
+
+for eps in eps_values:
+
+    dff = beliefs_by_eps[eps].reset_index().melt(
+        id_vars=["t"],
+    )
+
+    if window > 0:
+        dff["belief_smooth"] = dff.groupby("id")["value"].transform(
+            lambda x: x.rolling(window, min_periods=1).mean()
+        )
+    else:
+        dff["belief_smooth"] = dff["value"]
+
+    dff_by_eps[eps] = dff
+
+    df_pivot_by_eps[eps] = dff.pivot(
+        index="t",
+        columns="id",
+        values="belief_smooth"
+    )
 for adaptive, w0 in zip([True], [0.2]):
     fig, axs = plt.subplot_mosaic(
     [
         ["t", "hist", ".", "a0_eps0", "a0_eps1", ".", "a200_eps0", "a200_eps1"],
         ["t", "hist", ".", "b0_eps0", "b0_eps1", ".", "b200_eps0", "b200_eps1"],
     ],
-    width_ratios=[0.45, 0.1, 0.04, 0.2, 0.2, 0.06, 0.2, 0.2],
+    width_ratios=[0.45, 0.20, 0.04, 0.2, 0.2, 0.06, 0.2, 0.2],
     figsize=(22 / 2.54, 9 / 2.54),
 )
 
@@ -255,7 +287,7 @@ for adaptive, w0 in zip([True], [0.2]):
     for n, ag_i in enumerate(ags):
 
         for eps in eps_values:
-            beliefs_by_eps[eps].loc[:, ag_i].plot(
+            df_pivot_by_eps[eps][ag_i].plot(
                 ax=axs["t"],
                 lw=2.5,
                 ls="-" if eps == 0.0 else "--",
@@ -383,15 +415,29 @@ for adaptive, w0 in zip([True], [0.2]):
             transform=axs["b0_eps0"].transAxes,
             color=cmapE(normE(n)),
         )
-    axs["hist"].text(
-        0.5,
-        0.5,
-        "focal belief distribution\n" + rf"at $t={T}$",
-        ha="center",
-        va="center",
-        rotation=270,
-        fontsize=smallfs,
-        transform=axs["hist"].transAxes,        )
+    ax_hist = axs["hist"]
+    ax_hist.sharey(axs["t"])
+
+    bins = np.linspace(-1.001, 1.001, 21)
+
+    for eps, color in zip(eps_values, colors):
+        sns.histplot(
+            data=final_focal_values_by_eps[eps],
+            y="belief_smooth",
+            bins=bins,
+            color=color,
+            element="step",
+            fill=False,
+            linewidth=1.5,
+            ax=ax_hist,
+            label=rf"$\epsilon={eps:.0f}$",
+        )
+
+    ax_hist.set_ylabel("")
+    ax_hist.set_xlabel("Number of agents")
+    ax_hist.set_ylim(-1, 1)
+    ax_hist.legend(fontsize=smallfs)
+    ax_hist.grid(False)
 axs["t"].set_title(
 "Example simulation: belief dynamics for two epsilon values",
 fontsize=smallfs,
@@ -408,11 +454,16 @@ for eps in eps_values:
             final_focal_values_by_eps[eps]["belief_smooth"]
         ).value_counts().sort_index()
     )
-values_95 = dff.loc[dff.t == 95, "belief_smooth"]
-print(sorted(dff["t"].unique()))
-print("t=95.5:", np.sign(values_95).value_counts().sort_index())
+for eps in eps_values:
+    before_values = dff_by_eps[eps].loc[
+        dff_by_eps[eps]["t"].between(91, 100)
+    ].groupby("id")["belief_smooth"].mean()
+
+    print(
+        f"epsilon={eps}, before-pressure average:",
+        np.sign(before_values).value_counts().sort_index()
+    )
 # print(f"t={95.5}", np.sign(final_focal_values).value_counts().sort_index())
 # print("t=100: Hpers", df.loc[df.t == 100].set_index("id").loc[ags]["Hpers"])
 
-# %%
-
+# %% 50-seed epsilon comparison
