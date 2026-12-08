@@ -22,7 +22,7 @@ T = 200
 beforeRange = list(range(91, 101))
 duringRange = list(range(141, 151))
 afterRange = list(range(191, 201))
-detail = False
+detail = True
 
 track_times = (
     np.arange(T + 1)
@@ -379,25 +379,25 @@ if __name__ == "__main__":
     for p in param_combis
     for pressure in pressures
 ]
-    seeds = list(range(0, 50))    
-    if detail and len(seeds) > 10:
-        print("...this will take very long")
-        quit()
-    else:
-        param_combis_withSeed = [
-            param_combi + [seed] for param_combi in param_combis for seed in seeds
-        ]
-        print("running on jobs: ", multiprocessing.cpu_count() - 1)
+    seeds = list(range(50))    
+    # if detail and len(seeds) > 10:
+    #     print("...this will take very long")
+    #     quit()
+    # else:
+    param_combis_withSeed = [
+        param_combi + [seed] for param_combi in param_combis for seed in seeds
+    ]
+    print("running on jobs: ", multiprocessing.cpu_count() - 1)
 
-        Parallel(n_jobs=max(1, multiprocessing.cpu_count() - 1))(
-            delayed(run_one)(
-                seed, init_w, beta, eps, fixedBNat100, ext_strength
-            )
-            for init_w, beta, eps, fixedBNat100, ext_strength, seed in param_combis_withSeed
+    Parallel(n_jobs=max(1, multiprocessing.cpu_count() - 1))(
+        delayed(run_one)(
+            seed, init_w, beta, eps, fixedBNat100, ext_strength
         )
+        for init_w, beta, eps, fixedBNat100, ext_strength, seed in param_combis_withSeed
+    )
     # PRINT PRESSURE RESULTS
     pressures = [0, 1, 2, 4, 8, 16]
-    seeds = range(50)
+    seeds = list(range(50))
     eps_values = [0.0, 1.0]
 
     print("\n" + "=" * 80)
