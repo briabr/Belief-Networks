@@ -74,6 +74,10 @@ for eps in eps_values:
         beliefs_by_eps_pressure[eps][s] = (
             all_seeds.groupby("t")["0"].mean()
         )
+for eps in eps_values:
+    for s in pressure_values:
+        print(f"\nEpsilon={eps}, Pressure={s}")
+        print(beliefs_by_eps_pressure[eps][s].round(4).to_string())
 
 
 # for eps in eps_values:
